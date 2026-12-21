@@ -8,21 +8,21 @@ import (
 
 func TestUIDFromManagerDN(t *testing.T) {
 	t.Parallel()
-	assert.Equal(t, "pbhattac", uidFromManagerDN("uid=pbhattac,ou=users,dc=redhat,dc=com"))
-	assert.Equal(t, "pbhattac", uidFromManagerDN("pbhattac"))
+	assert.Equal(t, "foo", uidFromManagerDN("uid=foo,ou=users,dc=redhat,dc=com"))
+	assert.Equal(t, "foo", uidFromManagerDN("foo"))
 	assert.Equal(t, "", uidFromManagerDN(""))
 }
 
 func TestQueryMembers_Managers(t *testing.T) {
 	t.Parallel()
 	members := QueryMembers{
-		{UID: "alice", Manager: "uid=pbhattac,ou=users,dc=redhat,dc=com"},
+		{UID: "alice", Manager: "uid=foo,ou=users,dc=redhat,dc=com"},
 		{UID: "bob", Manager: "uid=otherboss,ou=users,dc=redhat,dc=com"},
-		{UID: "carol", Manager: "uid=pbhattac,ou=users,dc=redhat,dc=com"},
+		{UID: "carol", Manager: "uid=foo,ou=users,dc=redhat,dc=com"},
 		{UID: "dave", Manager: ""},
 	}
 	got := members.Managers()
-	assert.ElementsMatch(t, []string{"pbhattac", "otherboss"}, got.UIDs())
+	assert.ElementsMatch(t, []string{"foo", "otherboss"}, got.UIDs())
 }
 
 func TestQueryMembers_Dedupe(t *testing.T) {

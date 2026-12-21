@@ -13,31 +13,31 @@ import (
 	types "github.com/redhat-data-and-ai/usernaut/pkg/clients/ldap/types"
 )
 
-// MockClient is a mock of Client interface.
-type MockClient struct {
+// MockLDAPClient is a mock of LDAPClient interface.
+type MockLDAPClient struct {
 	ctrl     *gomock.Controller
-	recorder *MockClientMockRecorder
+	recorder *MockLDAPClientMockRecorder
 }
 
-// MockClientMockRecorder is the mock recorder for MockClient.
-type MockClientMockRecorder struct {
-	mock *MockClient
+// MockLDAPClientMockRecorder is the mock recorder for MockLDAPClient.
+type MockLDAPClientMockRecorder struct {
+	mock *MockLDAPClient
 }
 
-// NewMockClient creates a new mock instance.
-func NewMockClient(ctrl *gomock.Controller) *MockClient {
-	mock := &MockClient{ctrl: ctrl}
-	mock.recorder = &MockClientMockRecorder{mock}
+// NewMockLDAPClient creates a new mock instance.
+func NewMockLDAPClient(ctrl *gomock.Controller) *MockLDAPClient {
+	mock := &MockLDAPClient{ctrl: ctrl}
+	mock.recorder = &MockLDAPClientMockRecorder{mock}
 	return mock
 }
 
 // EXPECT returns an object that allows the caller to indicate expected use.
-func (m *MockClient) EXPECT() *MockClientMockRecorder {
+func (m *MockLDAPClient) EXPECT() *MockLDAPClientMockRecorder {
 	return m.recorder
 }
 
 // BuildLDAPQueryString mocks base method.
-func (m *MockClient) BuildLDAPQueryString(ctx context.Context, query *v1alpha1.LDAPQuery) (string, error) {
+func (m *MockLDAPClient) BuildLDAPQueryString(ctx context.Context, query *v1alpha1.LDAPQuery) (string, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "BuildLDAPQueryString", ctx, query)
 	ret0, _ := ret[0].(string)
@@ -46,13 +46,13 @@ func (m *MockClient) BuildLDAPQueryString(ctx context.Context, query *v1alpha1.L
 }
 
 // BuildLDAPQueryString indicates an expected call of BuildLDAPQueryString.
-func (mr *MockClientMockRecorder) BuildLDAPQueryString(ctx, query interface{}) *gomock.Call {
+func (mr *MockLDAPClientMockRecorder) BuildLDAPQueryString(ctx, query interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BuildLDAPQueryString", reflect.TypeOf((*MockClient)(nil).BuildLDAPQueryString), ctx, query)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BuildLDAPQueryString", reflect.TypeOf((*MockLDAPClient)(nil).BuildLDAPQueryString), ctx, query)
 }
 
 // BuildLDAPQueryStringForIncludeManager mocks base method.
-func (m *MockClient) BuildLDAPQueryStringForIncludeManager(ctx context.Context, query *v1alpha1.LDAPQuery) (string, error) {
+func (m *MockLDAPClient) BuildLDAPQueryStringForIncludeManager(ctx context.Context, query *v1alpha1.LDAPQuery) (string, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "BuildLDAPQueryStringForIncludeManager", ctx, query)
 	ret0, _ := ret[0].(string)
@@ -61,13 +61,13 @@ func (m *MockClient) BuildLDAPQueryStringForIncludeManager(ctx context.Context, 
 }
 
 // BuildLDAPQueryStringForIncludeManager indicates an expected call of BuildLDAPQueryStringForIncludeManager.
-func (mr *MockClientMockRecorder) BuildLDAPQueryStringForIncludeManager(ctx, query interface{}) *gomock.Call {
+func (mr *MockLDAPClientMockRecorder) BuildLDAPQueryStringForIncludeManager(ctx, query interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BuildLDAPQueryStringForIncludeManager", reflect.TypeOf((*MockClient)(nil).BuildLDAPQueryStringForIncludeManager), ctx, query)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BuildLDAPQueryStringForIncludeManager", reflect.TypeOf((*MockLDAPClient)(nil).BuildLDAPQueryStringForIncludeManager), ctx, query)
 }
 
 // GetBulkUserLDAPData mocks base method.
-func (m *MockClient) GetBulkUserLDAPData(ctx context.Context, userIDs []string) (map[string]map[string]interface{}, error) {
+func (m *MockLDAPClient) GetBulkUserLDAPData(ctx context.Context, userIDs []string) (map[string]map[string]interface{}, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetBulkUserLDAPData", ctx, userIDs)
 	ret0, _ := ret[0].(map[string]map[string]interface{})
@@ -76,13 +76,13 @@ func (m *MockClient) GetBulkUserLDAPData(ctx context.Context, userIDs []string) 
 }
 
 // GetBulkUserLDAPData indicates an expected call of GetBulkUserLDAPData.
-func (mr *MockClientMockRecorder) GetBulkUserLDAPData(ctx, userIDs interface{}) *gomock.Call {
+func (mr *MockLDAPClientMockRecorder) GetBulkUserLDAPData(ctx, userIDs interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetBulkUserLDAPData", reflect.TypeOf((*MockClient)(nil).GetBulkUserLDAPData), ctx, userIDs)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetBulkUserLDAPData", reflect.TypeOf((*MockLDAPClient)(nil).GetBulkUserLDAPData), ctx, userIDs)
 }
 
 // GetQueryMembers mocks base method.
-func (m *MockClient) GetQueryMembers(ctx context.Context, query string) (types.QueryMembers, error) {
+func (m *MockLDAPClient) GetQueryMembers(ctx context.Context, query string) (types.QueryMembers, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetQueryMembers", ctx, query)
 	ret0, _ := ret[0].(types.QueryMembers)
@@ -91,7 +91,7 @@ func (m *MockClient) GetQueryMembers(ctx context.Context, query string) (types.Q
 }
 
 // GetQueryMembers indicates an expected call of GetQueryMembers.
-func (mr *MockClientMockRecorder) GetQueryMembers(ctx, query interface{}) *gomock.Call {
+func (mr *MockLDAPClientMockRecorder) GetQueryMembers(ctx, query interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetQueryMembers", reflect.TypeOf((*MockClient)(nil).GetQueryMembers), ctx, query)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetQueryMembers", reflect.TypeOf((*MockLDAPClient)(nil).GetQueryMembers), ctx, query)
 }

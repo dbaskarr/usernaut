@@ -12,8 +12,8 @@ import (
 
 const ldapSearchRetries = 3
 
-// Client is the LDAP surface needed to resolve query-based group membership.
-type Client interface {
+// LDAPClient is the LDAP surface needed to resolve query-based group membership.
+type LDAPClient interface {
 	BuildLDAPQueryString(ctx context.Context, query *v1alpha1.LDAPQuery) (string, error)
 	BuildLDAPQueryStringForIncludeManager(ctx context.Context, query *v1alpha1.LDAPQuery) (string, error)
 	GetQueryMembers(ctx context.Context, query string) (types.QueryMembers, error)
@@ -24,16 +24,16 @@ type Client interface {
 // It orchestrates search, optional report expansion, include_manager enrichment,
 // and result_options transforms.
 type Service struct {
-	client Client
+	ldapClient LDAPClient
 }
 
 // New returns a Service that uses the given client.
-func New(client Client) *Service {
-	return &Service{client: client}
+func New(ldapClient LDAPClient) *Service {
+	return &Service{ldapClient: ldapClient}
 }
 
-// Members returns the final member UID list for a membership query.
-func (s *Service) Members(
+// FetchMembers returns the final member UID list for a membership query.
+func (s *Service) FetchMembers(
 	ctx context.Context,
 	query *v1alpha1.LDAPQuery,
 ) (types.QueryMembers, error) {
@@ -69,7 +69,7 @@ func (s *Service) fetchQueryMembers(ctx context.Context, query *v1alpha1.LDAPQue
 	log := logger.Logger(ctx).WithField("fetching query members", query)
 
 	log.WithField("ldap_query", query).Info("building query string from YAML")
-	queryString, err := s.client.BuildLDAPQueryString(ctx, query)
+	queryString, err := s.ldapClient.BuildLDAPQueryString(ctx, query)
 	if err != nil {
 		log.WithError(err).Error("failed to build ldap query from spec")
 		return nil, err
@@ -98,7 +98,7 @@ func (s *Service) fetchUsersByUID(ctx context.Context, uids []string) (types.Que
 	}
 	log := logger.Logger(ctx)
 
-	bulkData, err := s.client.GetBulkUserLDAPData(ctx, uids)
+	bulkData, err := s.ldapClient.GetBulkUserLDAPData(ctx, uids)
 	if err != nil {
 		log.WithError(err).Error("failed to bulk-fetch manager details")
 		return nil, err
@@ -251,7 +251,7 @@ func (s *Service) getQueryMembersWithRetry(ctx context.Context, queryString stri
 		err     error
 	)
 	for attempt := 1; attempt <= ldapSearchRetries; attempt++ {
-		members, err = s.client.GetQueryMembers(ctx, queryString)
+		members, err = s.ldapClient.GetQueryMembers(ctx, queryString)
 		if err == nil {
 			return members, nil
 		}
@@ -266,4 +266,53 @@ func (s *Service) getQueryMembersWithRetry(ctx context.Context, queryString stri
 		}
 	}
 	return nil, fmt.Errorf("fetching LDAP query members after 3 attempts: %w", err)
+}
+
+// addManagersFromQuery resolves include_manager via an LDAP search (manager
+// filters rewritten to uid=...), matching the previous controller path, and
+// merges those users into the member and manager sets.
+func (s *Service) addManagersFromQuery(
+	ctx context.Context,
+	query *v1alpha1.LDAPQuery,
+	members, managers types.QueryMembers,
+) (types.QueryMembers, types.QueryMembers, error) {
+	if len(extractManagersInfoFromQuery(query)) == 0 {
+		return members, managers, nil
+	}
+
+	log := logger.Logger(ctx)
+	queryString, err := s.ldapClient.BuildLDAPQueryStringForIncludeManager(ctx, query)
+	if err != nil {
+		log.WithError(err).Error("failed to build ldap query from spec for include manager")
+		return nil, nil, err
+	}
+
+	log.WithField("query_string", queryString).Info("query string built successfully for include manager")
+	found, err := s.getQueryMembersWithRetry(ctx, queryString)
+	if err != nil {
+		log.WithError(err).Error("failed to fetch users from LDAP using the query after retries")
+		return nil, nil, err
+	}
+
+	found = found.Dedupe()
+	return append(members, found...), append(managers, found...), nil
+}
+
+// applyResultOptions applies include_only_managers and of-result result_options.
+func applyResultOptions(members, managers types.QueryMembers, query *v1alpha1.LDAPQuery) types.QueryMembers {
+	opts := queryResultOptions(query)
+
+	if opts.IncludeOnlyManagers {
+		members = managers
+	}
+
+	if opts.IncludeManagersOfResult {
+		members = append(members, members.Managers()...)
+	}
+
+	if opts.IncludeOnlyManagersOfResult {
+		return members.Managers()
+	}
+
+	return members
 }

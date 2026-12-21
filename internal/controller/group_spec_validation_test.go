@@ -179,7 +179,7 @@ var _ = Describe("Group spec validation", func() {
 					{
 						Key:      "manager",
 						Criteria: "equals",
-						Value:    "pbhattac",
+						Value:    "foo",
 						Options: &usernautv1alpha1.LDAPFilterOptions{
 							IncludeIndirectReports: true,
 						},
@@ -214,7 +214,7 @@ var _ = Describe("Group spec validation", func() {
 					{
 						Key:      "manager",
 						Criteria: "contains",
-						Value:    "pbhattac",
+						Value:    "foo",
 						Options:  &usernautv1alpha1.LDAPFilterOptions{IncludeIndirectReports: true},
 					},
 				},
@@ -229,7 +229,7 @@ var _ = Describe("Group spec validation", func() {
 				Operator: "and",
 				Options:  &usernautv1alpha1.LDAPQueryOptions{IncludeManager: true},
 				Filters: []usernautv1alpha1.LDAPFilter{
-					{Key: "manager", Criteria: "equals", Value: "pbhattac"},
+					{Key: "manager", Criteria: "equals", Value: "foo"},
 				},
 			}
 			Expect(validateLDAPQuery(query)).NotTo(HaveOccurred())

@@ -215,14 +215,14 @@ func main() {
 	}
 
 	if err = (&controller.GroupReconciler{
-		Client:            mgr.GetClient(),
-		Scheme:            mgr.GetScheme(),
-		AppConfig:         appConf,
-		Store:             dataStore,
-		LdapConn:          ldapConn,
-		QueryMembers:      groupmembers.New(ldapConn),
-		CacheMutex:        sharedCacheMutex,
-		WatchedNamespaces: namespaces,
+		Client:              mgr.GetClient(),
+		Scheme:              mgr.GetScheme(),
+		AppConfig:           appConf,
+		Store:               dataStore,
+		LdapConn:            ldapConn,
+		GroupMembersService: groupmembers.New(ldapConn),
+		CacheMutex:          sharedCacheMutex,
+		WatchedNamespaces:   namespaces,
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "Group")
 		os.Exit(1)

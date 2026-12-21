@@ -505,7 +505,7 @@ func TestIncludeManagerUIDsFromQuery(t *testing.T) {
 				Options:       &usernautdevv1alpha1.LDAPQueryOptions{IncludeIndirectReports: true},
 				ResultOptions: &usernautdevv1alpha1.LDAPQueryResultOptions{IncludeOnlyManagers: true},
 				Filters: []usernautdevv1alpha1.LDAPFilter{
-					{Key: "manager", Criteria: "equals", Value: "pbhattac"},
+					{Key: "manager", Criteria: "equals", Value: "foo"},
 				},
 			},
 			want: []string{},
@@ -533,12 +533,12 @@ func TestBackwardCompatibleRootQueryOptionsCompat(t *testing.T) {
 			IncludeManager:         true,
 		},
 		Filters: []usernautdevv1alpha1.LDAPFilter{
-			{Key: "manager", Criteria: "equals", Value: "pbhattac"},
+			{Key: "manager", Criteria: "equals", Value: "foo"},
 		},
 	}
 
 	assert.True(t, queryHasIndirectReports(query))
-	assert.Equal(t, []string{"pbhattac"}, extractManagersInfoFromQuery(query).UIDs())
+	assert.Equal(t, []string{"foo"}, extractManagersInfoFromQuery(query).UIDs())
 
 	got := replaceManagerInFiltersFrom(query.Filters, "", "alice", query.Options)
 	require.Len(t, got, 1)
@@ -546,13 +546,13 @@ func TestBackwardCompatibleRootQueryOptionsCompat(t *testing.T) {
 
 	service := newServiceWithOrgLDAP(t, orgLDAPData{
 		reports: map[string][]string{
-			"pbhattac": {"alice", "bob"},
-			"alice":    {"carol"},
+			"foo":   {"alice", "bob"},
+			"alice": {"carol"},
 		},
 	})
-	members, err := service.Members(context.Background(), query)
+	members, err := service.FetchMembers(context.Background(), query)
 	require.NoError(t, err)
-	assert.ElementsMatch(t, []string{"alice", "bob", "carol", "pbhattac"}, members.UIDs())
+	assert.ElementsMatch(t, []string{"alice", "bob", "carol", "foo"}, members.UIDs())
 }
 
 // orgLDAPData is fixture data for MockClient DoAndReturn handlers that simulate
@@ -567,9 +567,9 @@ type orgLDAPData struct {
 func newServiceWithOrgLDAP(t *testing.T, data orgLDAPData) *Service {
 	t.Helper()
 	ctrl := gomock.NewController(t)
-	client := mocks.NewMockClient(ctrl)
+	ldapClient := mocks.NewMockLDAPClient(ctrl)
 
-	client.EXPECT().BuildLDAPQueryString(gomock.Any(), gomock.Any()).DoAndReturn(
+	ldapClient.EXPECT().BuildLDAPQueryString(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, query *usernautdevv1alpha1.LDAPQuery) (string, error) {
 			uid := managerUIDFromQuery(query)
 			if queryHasNonManagerConstraint(query) {
@@ -579,13 +579,13 @@ func newServiceWithOrgLDAP(t *testing.T, data orgLDAPData) *Service {
 		},
 	).AnyTimes()
 
-	client.EXPECT().BuildLDAPQueryStringForIncludeManager(gomock.Any(), gomock.Any()).DoAndReturn(
+	ldapClient.EXPECT().BuildLDAPQueryStringForIncludeManager(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, query *usernautdevv1alpha1.LDAPQuery) (string, error) {
 			return "uid:" + managerUIDFromQuery(query), nil
 		},
 	).AnyTimes()
 
-	client.EXPECT().GetQueryMembers(gomock.Any(), gomock.Any()).DoAndReturn(
+	ldapClient.EXPECT().GetQueryMembers(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, query string) (types.QueryMembers, error) {
 			if strings.HasPrefix(query, "uid:") {
 				uid := strings.TrimPrefix(query, "uid:")
@@ -627,7 +627,7 @@ func newServiceWithOrgLDAP(t *testing.T, data orgLDAPData) *Service {
 		},
 	).AnyTimes()
 
-	client.EXPECT().GetBulkUserLDAPData(gomock.Any(), gomock.Any()).DoAndReturn(
+	ldapClient.EXPECT().GetBulkUserLDAPData(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, userIDs []string) (map[string]map[string]interface{}, error) {
 			result := make(map[string]map[string]interface{}, len(userIDs))
 			for _, uid := range userIDs {
@@ -644,7 +644,7 @@ func newServiceWithOrgLDAP(t *testing.T, data orgLDAPData) *Service {
 		},
 	).AnyTimes()
 
-	return New(client)
+	return New(ldapClient)
 }
 
 func queryHasNonManagerConstraint(query *usernautdevv1alpha1.LDAPQuery) bool {
@@ -694,7 +694,7 @@ func testOrgQuery(opts *usernautdevv1alpha1.LDAPFilterOptions) *usernautdevv1alp
 	return &usernautdevv1alpha1.LDAPQuery{
 		Operator: "and",
 		Filters: []usernautdevv1alpha1.LDAPFilter{
-			{Key: "manager", Criteria: "equals", Value: "pbhattac", Options: opts},
+			{Key: "manager", Criteria: "equals", Value: "foo", Options: opts},
 		},
 	}
 }
@@ -727,7 +727,7 @@ func TestMembers_IRFindsReportsThroughNonMatchingIntermediate(t *testing.T) {
 		},
 	}
 
-	got, err := service.Members(context.Background(), query)
+	got, err := service.FetchMembers(context.Background(), query)
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{"dana", "carol"}, got.UIDs())
 }
@@ -737,13 +737,13 @@ func TestMembers_IncludeOnlyManagers(t *testing.T) {
 
 	service := newServiceWithOrgLDAP(t, orgLDAPData{
 		reports: map[string][]string{
-			"pbhattac": {"alice", "bob"},
-			"alice":    {"carol", "dave"},
-			"dave":     {"eve"},
+			"foo":   {"alice", "bob"},
+			"alice": {"carol", "dave"},
+			"dave":  {"eve"},
 		},
 	})
 
-	allMembers, err := service.Members(context.Background(), testOrgQuery(irOptions()))
+	allMembers, err := service.FetchMembers(context.Background(), testOrgQuery(irOptions()))
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{"alice", "bob", "carol", "dave", "eve"}, allMembers.UIDs())
 
@@ -752,10 +752,10 @@ func TestMembers_IncludeOnlyManagers(t *testing.T) {
 		Options:       &usernautdevv1alpha1.LDAPQueryOptions{IncludeIndirectReports: true},
 		ResultOptions: &usernautdevv1alpha1.LDAPQueryResultOptions{IncludeOnlyManagers: true},
 		Filters: []usernautdevv1alpha1.LDAPFilter{
-			{Key: "manager", Criteria: "equals", Value: "pbhattac"},
+			{Key: "manager", Criteria: "equals", Value: "foo"},
 		},
 	}
-	managersOnly, err := service.Members(context.Background(), managersOnlyQuery)
+	managersOnly, err := service.FetchMembers(context.Background(), managersOnlyQuery)
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{"alice", "dave"}, managersOnly.UIDs())
 }
@@ -765,9 +765,9 @@ func TestMembers_IncludeOnlyManagersWithoutIR(t *testing.T) {
 
 	service := newServiceWithOrgLDAP(t, orgLDAPData{
 		reports: map[string][]string{
-			"pbhattac": {"alice", "bob"},
-			"alice":    {"carol", "dave"},
-			"dave":     {"eve"},
+			"foo":   {"alice", "bob"},
+			"alice": {"carol", "dave"},
+			"dave":  {"eve"},
 		},
 	})
 
@@ -776,10 +776,10 @@ func TestMembers_IncludeOnlyManagersWithoutIR(t *testing.T) {
 		Operator:      "and",
 		ResultOptions: &usernautdevv1alpha1.LDAPQueryResultOptions{IncludeOnlyManagers: true},
 		Filters: []usernautdevv1alpha1.LDAPFilter{
-			{Key: "manager", Criteria: "equals", Value: "pbhattac"},
+			{Key: "manager", Criteria: "equals", Value: "foo"},
 		},
 	}
-	got, err := service.Members(context.Background(), query)
+	got, err := service.FetchMembers(context.Background(), query)
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{"alice"}, got.UIDs())
 }
@@ -789,9 +789,9 @@ func TestMembers_InheritedOnlyManagersExcludesFilterManager(t *testing.T) {
 
 	service := newServiceWithOrgLDAP(t, orgLDAPData{
 		reports: map[string][]string{
-			"pbhattac": {"alice", "bob"},
-			"alice":    {"carol", "dave"},
-			"dave":     {"eve"},
+			"foo":   {"alice", "bob"},
+			"alice": {"carol", "dave"},
+			"dave":  {"eve"},
 		},
 	})
 
@@ -801,11 +801,11 @@ func TestMembers_InheritedOnlyManagersExcludesFilterManager(t *testing.T) {
 		Options:       &usernautdevv1alpha1.LDAPQueryOptions{IncludeIndirectReports: true},
 		ResultOptions: &usernautdevv1alpha1.LDAPQueryResultOptions{IncludeOnlyManagers: true},
 		Filters: []usernautdevv1alpha1.LDAPFilter{
-			{Key: "manager", Criteria: "equals", Value: "pbhattac"},
+			{Key: "manager", Criteria: "equals", Value: "foo"},
 		},
 	}
 
-	got, err := service.Members(context.Background(), query)
+	got, err := service.FetchMembers(context.Background(), query)
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{"alice", "dave"}, got.UIDs())
 }
@@ -815,9 +815,9 @@ func TestMembers_RootOptionsFallback(t *testing.T) {
 
 	service := newServiceWithOrgLDAP(t, orgLDAPData{
 		reports: map[string][]string{
-			"pbhattac": {"alice", "bob"},
-			"alice":    {"carol", "dave"},
-			"dave":     {"eve"},
+			"foo":   {"alice", "bob"},
+			"alice": {"carol", "dave"},
+			"dave":  {"eve"},
 		},
 	})
 
@@ -829,13 +829,13 @@ func TestMembers_RootOptionsFallback(t *testing.T) {
 		},
 		ResultOptions: &usernautdevv1alpha1.LDAPQueryResultOptions{IncludeOnlyManagers: true},
 		Filters: []usernautdevv1alpha1.LDAPFilter{
-			{Key: "manager", Criteria: "equals", Value: "pbhattac"},
+			{Key: "manager", Criteria: "equals", Value: "foo"},
 		},
 	}
 
-	got, err := service.Members(context.Background(), query)
+	got, err := service.FetchMembers(context.Background(), query)
 	require.NoError(t, err)
-	assert.ElementsMatch(t, []string{"alice", "dave", "pbhattac"}, got.UIDs())
+	assert.ElementsMatch(t, []string{"alice", "dave", "foo"}, got.UIDs())
 }
 
 func TestMembers_IncludeOnlyManagersOfResult(t *testing.T) {
@@ -843,10 +843,10 @@ func TestMembers_IncludeOnlyManagersOfResult(t *testing.T) {
 
 	service := newServiceWithOrgLDAP(t, orgLDAPData{
 		reports: map[string][]string{
-			"pbhattac": {"alice", "bob"},
+			"foo": {"alice", "bob"},
 		},
 		managers: map[string]string{
-			"alice": "uid=pbhattac,ou=users,dc=redhat,dc=com",
+			"alice": "uid=foo,ou=users,dc=redhat,dc=com",
 			"bob":   "uid=otherboss,ou=users,dc=redhat,dc=com",
 		},
 	})
@@ -855,13 +855,13 @@ func TestMembers_IncludeOnlyManagersOfResult(t *testing.T) {
 		Operator:      "and",
 		ResultOptions: &usernautdevv1alpha1.LDAPQueryResultOptions{IncludeOnlyManagersOfResult: true},
 		Filters: []usernautdevv1alpha1.LDAPFilter{
-			{Key: "manager", Criteria: "equals", Value: "pbhattac"},
+			{Key: "manager", Criteria: "equals", Value: "foo"},
 		},
 	}
 
-	got, err := service.Members(context.Background(), query)
+	got, err := service.FetchMembers(context.Background(), query)
 	require.NoError(t, err)
-	assert.ElementsMatch(t, []string{"pbhattac", "otherboss"}, got.UIDs())
+	assert.ElementsMatch(t, []string{"foo", "otherboss"}, got.UIDs())
 }
 
 func TestMembers_IncludeManagersOfResult(t *testing.T) {
@@ -869,10 +869,10 @@ func TestMembers_IncludeManagersOfResult(t *testing.T) {
 
 	service := newServiceWithOrgLDAP(t, orgLDAPData{
 		reports: map[string][]string{
-			"pbhattac": {"alice", "bob"},
+			"foo": {"alice", "bob"},
 		},
 		managers: map[string]string{
-			"alice": "uid=pbhattac,ou=users,dc=redhat,dc=com",
+			"alice": "uid=foo,ou=users,dc=redhat,dc=com",
 			"bob":   "uid=otherboss,ou=users,dc=redhat,dc=com",
 		},
 	})
@@ -881,13 +881,13 @@ func TestMembers_IncludeManagersOfResult(t *testing.T) {
 		Operator:      "and",
 		ResultOptions: &usernautdevv1alpha1.LDAPQueryResultOptions{IncludeManagersOfResult: true},
 		Filters: []usernautdevv1alpha1.LDAPFilter{
-			{Key: "manager", Criteria: "equals", Value: "pbhattac"},
+			{Key: "manager", Criteria: "equals", Value: "foo"},
 		},
 	}
 
-	got, err := service.Members(context.Background(), query)
+	got, err := service.FetchMembers(context.Background(), query)
 	require.NoError(t, err)
-	assert.ElementsMatch(t, []string{"alice", "bob", "pbhattac", "otherboss"}, got.UIDs())
+	assert.ElementsMatch(t, []string{"alice", "bob", "foo", "otherboss"}, got.UIDs())
 }
 
 func TestFetchUsersByUID_DropsUsersAbsentFromBulk(t *testing.T) {
@@ -895,7 +895,7 @@ func TestFetchUsersByUID_DropsUsersAbsentFromBulk(t *testing.T) {
 
 	service := newServiceWithOrgLDAP(t, orgLDAPData{
 		managers: map[string]string{
-			"alice": "uid=pbhattac,ou=users,dc=redhat,dc=com",
+			"alice": "uid=foo,ou=users,dc=redhat,dc=com",
 		},
 		bulkMissingUID: map[string]struct{}{
 			"ghost": {},
@@ -905,6 +905,6 @@ func TestFetchUsersByUID_DropsUsersAbsentFromBulk(t *testing.T) {
 	got, err := service.fetchUsersByUID(context.Background(), []string{"alice", "ghost"})
 	require.NoError(t, err)
 	assert.Equal(t, types.QueryMembers{
-		{UID: "alice", Manager: "uid=pbhattac,ou=users,dc=redhat,dc=com"},
+		{UID: "alice", Manager: "uid=foo,ou=users,dc=redhat,dc=com"},
 	}, got)
 }

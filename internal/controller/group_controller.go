@@ -66,20 +66,20 @@ const (
 
 var retryPriority = -200
 
-// QueryMembers resolves an LDAPQuery into member UIDs.
-type QueryMembers interface {
-	Members(ctx context.Context, query *usernautdevv1alpha1.LDAPQuery) (ldapTypes.QueryMembers, error)
+// GroupMembersService resolves an LDAPQuery into member UIDs.
+type GroupMembersService interface {
+	FetchMembers(ctx context.Context, query *usernautdevv1alpha1.LDAPQuery) (ldapTypes.QueryMembers, error)
 }
 
 // GroupReconciler reconciles a Group object
 type GroupReconciler struct {
 	client.Client
-	Scheme            *runtime.Scheme
-	AppConfig         *config.AppConfig
-	Store             *store.Store
-	LdapConn          ldap.LDAPClient
-	QueryMembers      QueryMembers
-	WatchedNamespaces []string
+	Scheme              *runtime.Scheme
+	AppConfig           *config.AppConfig
+	Store               *store.Store
+	LdapConn            ldap.LDAPClient
+	GroupMembersService GroupMembersService
+	WatchedNamespaces   []string
 	// CacheMutex prevents concurrent cache index updates during group reconciliation.
 	// This shared mutex ensures that bulk read-modify-write operations on cache indexes
 	// (user:groups reverse index, group members) are atomic.
@@ -165,7 +165,7 @@ func (r *GroupReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl
 	var err error
 	var queryMembers ldapTypes.QueryMembers
 	if groupCR.Spec.Members.LDAPQuery != nil {
-		queryMembers, err = r.QueryMembers.Members(ctx, groupCR.Spec.Members.LDAPQuery)
+		queryMembers, err = r.GroupMembersService.FetchMembers(ctx, groupCR.Spec.Members.LDAPQuery)
 		if err != nil {
 			log.WithError(err).Error("error fetching query members")
 			return ctrl.Result{Priority: &retryPriority}, err

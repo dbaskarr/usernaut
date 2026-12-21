@@ -95,13 +95,13 @@ var _ = Describe("Group Controller", func() {
 		ldapClient := mocks.NewMockLDAPClient(ctrl)
 
 		return &GroupReconciler{
-			Client:       k8sClient,
-			Scheme:       k8sClient.Scheme(),
-			AppConfig:    appConfig,
-			Store:        store.New(Cache),
-			LdapConn:     ldapClient,
-			QueryMembers: groupmembers.New(ldapClient),
-			CacheMutex:   &sync.RWMutex{},
+			Client:              k8sClient,
+			Scheme:              k8sClient.Scheme(),
+			AppConfig:           appConfig,
+			Store:               store.New(Cache),
+			LdapConn:            ldapClient,
+			GroupMembersService: groupmembers.New(ldapClient),
+			CacheMutex:          &sync.RWMutex{},
 		}, ldapClient
 	}
 
