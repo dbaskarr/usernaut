@@ -111,7 +111,7 @@ func (s *Service) fetchUsersByUID(ctx context.Context, uids []string) (types.Que
 			continue
 		}
 		mgr, _ := userData["manager"].(string)
-		out = append(out, types.QueryMember{UID: uid, Manager: mgr})
+		out = append(out, types.QueryMember{UID: uid, ManagerDN: mgr})
 	}
 	return out, nil
 }
@@ -135,7 +135,7 @@ func (s *Service) fetchIndirectReports(
 	members = append(types.QueryMembers(nil), baseMembers...)
 	log.Info("has manager filter with include_indirect_reports, fetching indirect reports")
 
-	for _, managerUID := range extractManagerUIDsFromQueryForIndirectReports(query) {
+	for _, managerUID := range extractManagersInfoFromQuery(query, false, true).UIDs() {
 		indirectManagers, err := s.fetchIndirectReportsManagers(ctx, managerUID)
 		if err != nil {
 			return nil, nil, err
@@ -279,7 +279,7 @@ func (s *Service) addManagersFromQuery(
 	query *v1alpha1.LDAPQuery,
 	members, managers types.QueryMembers,
 ) (types.QueryMembers, types.QueryMembers, error) {
-	if len(extractManagersInfoFromQuery(query)) == 0 {
+	if len(extractManagersInfoFromQuery(query, true, false)) == 0 {
 		return members, managers, nil
 	}
 

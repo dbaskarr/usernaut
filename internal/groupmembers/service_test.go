@@ -110,7 +110,7 @@ func TestRootIncludeManagerDoesNotFallBackIntoNested(t *testing.T) {
 		},
 	}
 
-	assert.Empty(t, extractManagersInfoFromQuery(query).UIDs())
+	assert.Empty(t, extractManagersInfoFromQuery(query, true, false).UIDs())
 }
 
 func TestReplaceManagerInFilters_RootIRDoesNotRewriteNestedManager(t *testing.T) {
@@ -327,7 +327,7 @@ func TestIncludeManagerUIDsFromQuery(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, extractManagersInfoFromQuery(tt.query).UIDs())
+			assert.Equal(t, tt.want, extractManagersInfoFromQuery(tt.query, true, false).UIDs())
 		})
 	}
 }
@@ -349,7 +349,7 @@ func TestBackwardCompatibleRootQueryOptionsCompat(t *testing.T) {
 		},
 	}
 
-	assert.Equal(t, []string{"foo"}, extractManagersInfoFromQuery(query).UIDs())
+	assert.Equal(t, []string{"foo"}, extractManagersInfoFromQuery(query, true, false).UIDs())
 
 	got := replaceManagerInFiltersFrom(query.Filters, "", "alice", query.Options)
 	require.Len(t, got, 1)
@@ -408,7 +408,7 @@ func newServiceWithOrgLDAP(t *testing.T, data orgLDAPData) *Service {
 				}
 				qm := types.QueryMember{UID: uid}
 				if mgr, ok := data.managers[uid]; ok {
-					qm.Manager = mgr
+					qm.ManagerDN = mgr
 				}
 				return types.QueryMembers{qm}, nil
 			}
@@ -429,11 +429,11 @@ func newServiceWithOrgLDAP(t *testing.T, data orgLDAPData) *Service {
 			result := make(types.QueryMembers, 0, len(members))
 			for _, member := range members {
 				qm := types.QueryMember{
-					UID:     member,
-					Manager: "uid=" + uid + ",ou=users,dc=redhat,dc=com",
+					UID:       member,
+					ManagerDN: "uid=" + uid + ",ou=users,dc=redhat,dc=com",
 				}
 				if mgr, ok := data.managers[member]; ok {
-					qm.Manager = mgr
+					qm.ManagerDN = mgr
 				}
 				result = append(result, qm)
 			}
@@ -725,6 +725,6 @@ func TestFetchUsersByUID_DropsUsersAbsentFromBulk(t *testing.T) {
 	got, err := service.fetchUsersByUID(context.Background(), []string{"alice", "ghost"})
 	require.NoError(t, err)
 	assert.Equal(t, types.QueryMembers{
-		{UID: "alice", Manager: "uid=foo,ou=users,dc=redhat,dc=com"},
+		{UID: "alice", ManagerDN: "uid=foo,ou=users,dc=redhat,dc=com"},
 	}, got)
 }

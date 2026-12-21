@@ -65,8 +65,8 @@ func (l *LDAPConn) GetQueryMembers(ctx context.Context, query string) (types.Que
 			continue
 		}
 		queryMembers = append(queryMembers, types.QueryMember{
-			UID:     uid,
-			Manager: entry.GetAttributeValue("manager"),
+			UID:       uid,
+			ManagerDN: entry.GetAttributeValue("manager"),
 		})
 	}
 

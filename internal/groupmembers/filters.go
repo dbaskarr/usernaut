@@ -56,48 +56,6 @@ func replaceManagerInFiltersFrom(
 	return result
 }
 
-// extractIRManagerUIDs returns unique manager equals values that have
-// include_indirect_reports (filter options or root options fallback).
-// Nested filters do not inherit root options.
-func extractManagerUIDsFromQueryForIndirectReports(query *v1alpha1.LDAPQuery) []string {
-	if query == nil {
-		return nil
-	}
-	seen := make(map[string]struct{})
-	var out []string
-	collectManagerUIDsForIndirectReports(query.Filters, query.Options, seen, &out)
-	return out
-}
-
-func collectManagerUIDsForIndirectReports(
-	filters []v1alpha1.LDAPFilter,
-	fallbackFilterOptions *v1alpha1.LDAPQueryOptions,
-	seen map[string]struct{},
-	out *[]string,
-) {
-	for _, filter := range filters {
-		if filter.LDAPQuery != nil {
-			collectManagerUIDsForIndirectReports(filter.LDAPQuery.Filters, nil, seen, out)
-			continue
-		}
-
-		if !managerFilterHasIndirectReports(filter, fallbackFilterOptions) {
-			continue
-		}
-
-		uid := strings.TrimSpace(filter.Value)
-		if uid == "" {
-			continue
-		}
-
-		if _, ok := seen[uid]; ok {
-			continue
-		}
-		seen[uid] = struct{}{}
-		*out = append(*out, uid)
-	}
-}
-
 func copyLDAPFilter(filter v1alpha1.LDAPFilter) v1alpha1.LDAPFilter {
 	copied := v1alpha1.LDAPFilter{
 		Key:      filter.Key,
@@ -160,40 +118,50 @@ func filtersHaveIndirectReports(filters []v1alpha1.LDAPFilter, fallbackFilterOpt
 	return false
 }
 
-// includeManagerUIDsFromQuery returns UIDs from manager filters with include_manager
-// (filter options or root options fallback). Nested filters do not inherit root options.
-func extractManagersInfoFromQuery(query *v1alpha1.LDAPQuery) types.QueryMembers {
+// extractManagersInfoFromQuery returns unique manager filter UIDs.
+// forIncludeManagers selects include_manager filters. forIndirectReports selects
+// manager-equals filters with include_indirect_reports. Nested filters do not
+// inherit root options. When both flags are set, a filter must match both.
+func extractManagersInfoFromQuery(
+	query *v1alpha1.LDAPQuery,
+	forIncludeManagers bool,
+	forIndirectReports bool,
+) types.QueryMembers {
 	if query == nil {
 		return nil
 	}
+
 	seen := make(map[string]struct{})
 	var out types.QueryMembers
-	extractManagersInfoFromFilters(query.Filters, query.Options, seen, &out)
-	return out
-}
 
-func extractManagersInfoFromFilters(
-	filters []v1alpha1.LDAPFilter,
-	fallbackFilterOptions *v1alpha1.LDAPQueryOptions,
-	seen map[string]struct{},
-	result *types.QueryMembers,
-) {
-	for _, filter := range filters {
-		if filter.LDAPQuery != nil {
-			extractManagersInfoFromFilters(filter.LDAPQuery.Filters, nil, seen, result)
-			continue
+	var extractFn func(filters []v1alpha1.LDAPFilter, fallbackFilterOptions *v1alpha1.LDAPQueryOptions)
+	extractFn = func(filters []v1alpha1.LDAPFilter, fallbackFilterOptions *v1alpha1.LDAPQueryOptions) {
+		for _, filter := range filters {
+			if filter.LDAPQuery != nil {
+				extractFn(filter.LDAPQuery.Filters, nil)
+				continue
+			}
+
+			if forIncludeManagers && !managerFilterHasIncludeManagers(filter, fallbackFilterOptions) {
+				continue
+			}
+
+			if forIndirectReports && !managerFilterHasIndirectReports(filter, fallbackFilterOptions) {
+				continue
+			}
+
+			uid := strings.TrimSpace(filter.Value)
+			if uid == "" {
+				continue
+			}
+			if _, ok := seen[uid]; ok {
+				continue
+			}
+			seen[uid] = struct{}{}
+			out = append(out, types.QueryMember{UID: uid})
 		}
-		if !managerFilterHasIncludeManagers(filter, fallbackFilterOptions) {
-			continue
-		}
-		uid := strings.TrimSpace(filter.Value)
-		if uid == "" {
-			continue
-		}
-		if _, ok := seen[uid]; ok {
-			continue
-		}
-		seen[uid] = struct{}{}
-		*result = append(*result, types.QueryMember{UID: uid})
 	}
+
+	extractFn(query.Filters, query.Options)
+	return out
 }

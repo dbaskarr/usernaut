@@ -24,8 +24,8 @@ func TestQueryMembers_PresentIn(t *testing.T) {
 func TestQueryMembers_HasReportsFor(t *testing.T) {
 	t.Parallel()
 	members := QueryMembers{
-		{UID: "alice", Manager: "uid=pbhattac,ou=users,dc=redhat,dc=com"},
-		{UID: "bob", Manager: "uid=otherboss,ou=users,dc=redhat,dc=com"},
+		{UID: "alice", ManagerDN: "uid=pbhattac,ou=users,dc=redhat,dc=com"},
+		{UID: "bob", ManagerDN: "uid=otherboss,ou=users,dc=redhat,dc=com"},
 	}
 	assert.True(t, members.HasReportsFor("pbhattac"))
 	assert.True(t, members.HasReportsFor("otherboss"))
@@ -36,10 +36,10 @@ func TestQueryMembers_HasReportsFor(t *testing.T) {
 func TestQueryMembers_Managers(t *testing.T) {
 	t.Parallel()
 	members := QueryMembers{
-		{UID: "alice", Manager: "uid=foo,ou=users,dc=redhat,dc=com"},
-		{UID: "bob", Manager: "uid=otherboss,ou=users,dc=redhat,dc=com"},
-		{UID: "carol", Manager: "uid=foo,ou=users,dc=redhat,dc=com"},
-		{UID: "dave", Manager: ""},
+		{UID: "alice", ManagerDN: "uid=foo,ou=users,dc=redhat,dc=com"},
+		{UID: "bob", ManagerDN: "uid=otherboss,ou=users,dc=redhat,dc=com"},
+		{UID: "carol", ManagerDN: "uid=foo,ou=users,dc=redhat,dc=com"},
+		{UID: "dave", ManagerDN: ""},
 	}
 	got := members.Managers()
 	assert.ElementsMatch(t, []string{"foo", "otherboss"}, got.UIDs())
@@ -48,11 +48,11 @@ func TestQueryMembers_Managers(t *testing.T) {
 func TestQueryMembers_Dedupe(t *testing.T) {
 	t.Parallel()
 	members := QueryMembers{
-		{UID: "alice", Manager: "m1"},
+		{UID: "alice", ManagerDN: "m1"},
 		{UID: "bob"},
-		{UID: "alice", Manager: "m2"},
+		{UID: "alice", ManagerDN: "m2"},
 		{UID: ""},
 	}
 	got := members.Dedupe()
-	assert.Equal(t, QueryMembers{{UID: "alice", Manager: "m1"}, {UID: "bob"}}, got)
+	assert.Equal(t, QueryMembers{{UID: "alice", ManagerDN: "m1"}, {UID: "bob"}}, got)
 }

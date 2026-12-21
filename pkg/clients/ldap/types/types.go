@@ -8,8 +8,8 @@ import (
 type QueryMember struct {
 	// UID of the query member
 	UID string
-	// raw manager DN (or empty)
-	Manager string
+	// ManagerDN is the raw LDAP manager attribute (or empty).
+	ManagerDN string
 }
 
 // QueryMembers is a list of QueryMember.
@@ -63,7 +63,7 @@ func (q QueryMembers) PresentIn(validMembers QueryMembers) QueryMembers {
 func (q QueryMembers) HasReportsFor(managerUID string) bool {
 	managerUID = strings.TrimSpace(managerUID)
 	for _, member := range q {
-		if strings.EqualFold(uidFromManagerDN(member.Manager), managerUID) {
+		if strings.EqualFold(uidFromManagerDN(member.ManagerDN), managerUID) {
 			return true
 		}
 	}
@@ -75,7 +75,7 @@ func (q QueryMembers) Managers() QueryMembers {
 	managers := make(QueryMembers, 0, len(q))
 	seen := make(map[string]struct{}, len(q))
 	for _, member := range q {
-		mgrUID := uidFromManagerDN(member.Manager)
+		mgrUID := uidFromManagerDN(member.ManagerDN)
 		if mgrUID == "" {
 			continue
 		}
