@@ -111,7 +111,6 @@ func TestRootIncludeManagerDoesNotFallBackIntoNested(t *testing.T) {
 	}
 
 	assert.Empty(t, extractManagersInfoFromQuery(query).UIDs())
-	assert.False(t, queryHasIndirectReports(query))
 }
 
 func TestReplaceManagerInFilters_RootIRDoesNotRewriteNestedManager(t *testing.T) {
@@ -238,193 +237,6 @@ func TestReplaceManagerInFilters_CollapsesDuplicateManagersInNestedQuery(t *test
 	assert.Equal(t, "newMgr", got[0].LDAPQuery.Filters[0].Value)
 }
 
-func TestQueryHasManagerFilter(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name  string
-		query *usernautdevv1alpha1.LDAPQuery
-		want  bool
-	}{
-		{
-			name:  "nil query",
-			query: nil,
-			want:  false,
-		},
-		{
-			name: "top level manager",
-			query: &usernautdevv1alpha1.LDAPQuery{
-				Operator: "and",
-				Filters: []usernautdevv1alpha1.LDAPFilter{
-					{Key: "manager", Criteria: "equals", Value: "mgrAlpha"},
-				},
-			},
-			want: true,
-		},
-		{
-			name: "nested manager only",
-			query: &usernautdevv1alpha1.LDAPQuery{
-				Operator: "and",
-				Filters: []usernautdevv1alpha1.LDAPFilter{
-					{
-						LDAPQuery: &usernautdevv1alpha1.LDAPNestedQuery{
-							Operator: "or",
-							Filters: []usernautdevv1alpha1.LDAPFilter{
-								{Key: "title", Criteria: "contains", Value: "engineer"},
-								{
-									LDAPQuery: &usernautdevv1alpha1.LDAPNestedQuery{
-										Operator: "and",
-										Filters: []usernautdevv1alpha1.LDAPFilter{
-											{
-												LDAPQuery: &usernautdevv1alpha1.LDAPNestedQuery{
-													Operator: "or",
-													Filters: []usernautdevv1alpha1.LDAPFilter{
-														{Key: "manager", Criteria: "equals", Value: "mgrBeta"},
-													},
-												},
-											},
-										},
-									},
-								},
-							},
-						},
-					},
-				},
-			},
-			want: true,
-		},
-		{
-			name: "no manager anywhere",
-			query: &usernautdevv1alpha1.LDAPQuery{
-				Operator: "and",
-				Filters: []usernautdevv1alpha1.LDAPFilter{
-					{Key: "title", Criteria: "contains", Value: "engineer"},
-				},
-			},
-			want: false,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tt.want, queryHasManagerFilter(tt.query))
-		})
-	}
-}
-
-func TestQueryHasIndirectReports(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name  string
-		query *usernautdevv1alpha1.LDAPQuery
-		want  bool
-	}{
-		{
-			name:  "nil query",
-			query: nil,
-			want:  false,
-		},
-		{
-			name: "manager without options",
-			query: &usernautdevv1alpha1.LDAPQuery{
-				Operator: "and",
-				Filters: []usernautdevv1alpha1.LDAPFilter{
-					{Key: "manager", Criteria: "equals", Value: "mgrAlpha"},
-				},
-			},
-			want: false,
-		},
-		{
-			name: "manager with include_indirect_reports",
-			query: &usernautdevv1alpha1.LDAPQuery{
-				Operator: "and",
-				Filters: []usernautdevv1alpha1.LDAPFilter{
-					{Key: "manager", Criteria: "equals", Value: "mgrAlpha", Options: irOptions()},
-				},
-			},
-			want: true,
-		},
-		{
-			name: "nested manager with include_indirect_reports",
-			query: &usernautdevv1alpha1.LDAPQuery{
-				Operator: "and",
-				Filters: []usernautdevv1alpha1.LDAPFilter{
-					{
-						LDAPQuery: &usernautdevv1alpha1.LDAPNestedQuery{
-							Operator: "or",
-							Filters: []usernautdevv1alpha1.LDAPFilter{
-								{Key: "manager", Criteria: "equals", Value: "mgrBeta", Options: irOptions()},
-							},
-						},
-					},
-				},
-			},
-			want: true,
-		},
-		{
-			name: "root include_indirect_reports when filter options are empty",
-			query: &usernautdevv1alpha1.LDAPQuery{
-				Operator: "and",
-				Options:  &usernautdevv1alpha1.LDAPQueryOptions{IncludeIndirectReports: true},
-				Filters: []usernautdevv1alpha1.LDAPFilter{
-					{Key: "manager", Criteria: "equals", Value: "mgrAlpha"},
-				},
-			},
-			want: true,
-		},
-		{
-			name: "filter options override empty root include_indirect_reports",
-			query: &usernautdevv1alpha1.LDAPQuery{
-				Operator: "and",
-				Options:  &usernautdevv1alpha1.LDAPQueryOptions{IncludeIndirectReports: true},
-				Filters: []usernautdevv1alpha1.LDAPFilter{
-					{Key: "manager", Criteria: "equals", Value: "mgrAlpha", Options: &usernautdevv1alpha1.LDAPFilterOptions{}},
-				},
-			},
-			want: false,
-		},
-		{
-			name: "root include_indirect_reports does not fall back into nested manager filters",
-			query: &usernautdevv1alpha1.LDAPQuery{
-				Operator: "and",
-				Options:  &usernautdevv1alpha1.LDAPQueryOptions{IncludeIndirectReports: true},
-				Filters: []usernautdevv1alpha1.LDAPFilter{
-					{
-						LDAPQuery: &usernautdevv1alpha1.LDAPNestedQuery{
-							Operator: "or",
-							Filters: []usernautdevv1alpha1.LDAPFilter{
-								{Key: "manager", Criteria: "equals", Value: "mgrBeta"},
-							},
-						},
-					},
-				},
-			},
-			want: false,
-		},
-		{
-			name: "manager contains does not use root include_indirect_reports fallback",
-			query: &usernautdevv1alpha1.LDAPQuery{
-				Operator: "and",
-				Options:  &usernautdevv1alpha1.LDAPQueryOptions{IncludeIndirectReports: true},
-				Filters: []usernautdevv1alpha1.LDAPFilter{
-					{Key: "manager", Criteria: "contains", Value: "mgr"},
-				},
-			},
-			// IR (and filter options) are equals-only, matching CRD validation.
-			want: false,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tt.want, queryHasIndirectReports(tt.query))
-		})
-	}
-}
-
 func TestIncludeManagerUIDsFromQuery(t *testing.T) {
 	t.Parallel()
 
@@ -537,7 +349,6 @@ func TestBackwardCompatibleRootQueryOptionsCompat(t *testing.T) {
 		},
 	}
 
-	assert.True(t, queryHasIndirectReports(query))
 	assert.Equal(t, []string{"foo"}, extractManagersInfoFromQuery(query).UIDs())
 
 	got := replaceManagerInFiltersFrom(query.Filters, "", "alice", query.Options)

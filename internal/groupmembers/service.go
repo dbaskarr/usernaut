@@ -43,7 +43,7 @@ func (s *Service) FetchMembers(
 	}
 
 	var managers types.QueryMembers
-	hasIndirectReports := queryHasIndirectReports(query)
+	hasIndirectReports := query != nil && filtersHaveIndirectReports(query.Filters, query.Options)
 
 	if hasIndirectReports {
 		members, managers, err = s.fetchIndirectReports(ctx, query, members)

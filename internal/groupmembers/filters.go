@@ -141,13 +141,6 @@ func managerFilterHasIncludeManagers(filter v1alpha1.LDAPFilter, fallbackFilterO
 	return fallbackFilterOptions != nil && fallbackFilterOptions.IncludeManager
 }
 
-func queryHasIndirectReports(query *v1alpha1.LDAPQuery) bool {
-	if query == nil {
-		return false
-	}
-	return filtersHaveIndirectReports(query.Filters, query.Options)
-}
-
 func queryResultOptions(query *v1alpha1.LDAPQuery) v1alpha1.LDAPQueryResultOptions {
 	if query == nil || query.ResultOptions == nil {
 		return v1alpha1.LDAPQueryResultOptions{}
@@ -165,26 +158,6 @@ func filtersHaveIndirectReports(filters []v1alpha1.LDAPFilter, fallbackFilterOpt
 		}
 	}
 	return false
-}
-
-func filtersHaveManager(filters []v1alpha1.LDAPFilter) bool {
-	for _, filter := range filters {
-		if strings.EqualFold(strings.TrimSpace(filter.Key), "manager") {
-			return true
-		}
-		if filter.LDAPQuery != nil && filtersHaveManager(filter.LDAPQuery.Filters) {
-			return true
-		}
-	}
-	return false
-}
-
-// queryHasManagerFilter reports whether a manager filter exists anywhere in the query tree.
-func queryHasManagerFilter(query *v1alpha1.LDAPQuery) bool {
-	if query == nil {
-		return false
-	}
-	return filtersHaveManager(query.Filters)
 }
 
 // includeManagerUIDsFromQuery returns UIDs from manager filters with include_manager
