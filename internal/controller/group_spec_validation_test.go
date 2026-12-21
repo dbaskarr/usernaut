@@ -167,11 +167,7 @@ var _ = Describe("Group spec validation", func() {
 		})
 	})
 
-	Describe("validateLDAPQuery", func() {
-		It("allows a nil query", func() {
-			Expect(validateLDAPQuery(nil)).NotTo(HaveOccurred())
-		})
-
+	Describe("validateLDAPQueryFilters", func() {
 		It("allows options on a manager filter", func() {
 			query := &usernautv1alpha1.LDAPQuery{
 				Operator: "and",
@@ -186,7 +182,7 @@ var _ = Describe("Group spec validation", func() {
 					},
 				},
 			}
-			Expect(validateLDAPQuery(query)).NotTo(HaveOccurred())
+			Expect(validateLDAPQueryFilters(query.Operator, query.Filters, "spec.members.ldap_query", 1)).NotTo(HaveOccurred())
 		})
 
 		It("rejects options on a non-manager filter", func() {
@@ -201,7 +197,7 @@ var _ = Describe("Group spec validation", func() {
 					},
 				},
 			}
-			err := validateLDAPQuery(query)
+			err := validateLDAPQueryFilters(query.Operator, query.Filters, "spec.members.ldap_query", 1)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("spec.members.ldap_query.filters[0]"))
 			Expect(err.Error()).To(ContainSubstring("options is only allowed when key is manager and criteria is equals"))
@@ -219,7 +215,7 @@ var _ = Describe("Group spec validation", func() {
 					},
 				},
 			}
-			err := validateLDAPQuery(query)
+			err := validateLDAPQueryFilters(query.Operator, query.Filters, "spec.members.ldap_query", 1)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("options is only allowed when key is manager and criteria is equals"))
 		})
@@ -232,7 +228,7 @@ var _ = Describe("Group spec validation", func() {
 					{Key: "manager", Criteria: "equals", Value: "foo"},
 				},
 			}
-			Expect(validateLDAPQuery(query)).NotTo(HaveOccurred())
+			Expect(validateLDAPQueryFilters(query.Operator, query.Filters, "spec.members.ldap_query", 1)).NotTo(HaveOccurred())
 		})
 
 		It("rejects options on a nested ldap_query wrapper", func() {
@@ -257,7 +253,7 @@ var _ = Describe("Group spec validation", func() {
 					},
 				},
 			}
-			err := validateLDAPQuery(query)
+			err := validateLDAPQueryFilters(query.Operator, query.Filters, "spec.members.ldap_query", 1)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("spec.members.ldap_query.filters[0].ldap_query.filters[0]"))
 			Expect(err.Error()).To(ContainSubstring("options is only allowed when key is manager and criteria is equals"))
@@ -282,7 +278,7 @@ var _ = Describe("Group spec validation", func() {
 					},
 				},
 			}
-			Expect(validateLDAPQuery(query)).NotTo(HaveOccurred())
+			Expect(validateLDAPQueryFilters(query.Operator, query.Filters, "spec.members.ldap_query", 1)).NotTo(HaveOccurred())
 		})
 
 		It("rejects an invalid nested operator", func() {
@@ -299,7 +295,7 @@ var _ = Describe("Group spec validation", func() {
 					},
 				},
 			}
-			err := validateLDAPQuery(query)
+			err := validateLDAPQueryFilters(query.Operator, query.Filters, "spec.members.ldap_query", 1)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("spec.members.ldap_query.filters[0].ldap_query"))
 			Expect(err.Error()).To(ContainSubstring(`unsupported operator "xor"`))
@@ -317,7 +313,7 @@ var _ = Describe("Group spec validation", func() {
 					},
 				},
 			}
-			err := validateLDAPQuery(query)
+			err := validateLDAPQueryFilters(query.Operator, query.Filters, "spec.members.ldap_query", 1)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("filters are empty"))
 		})
@@ -341,7 +337,7 @@ var _ = Describe("Group spec validation", func() {
 					},
 				},
 			}
-			err := validateLDAPQuery(query)
+			err := validateLDAPQueryFilters(query.Operator, query.Filters, "spec.members.ldap_query", 1)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("cannot have both key/criteria/value and ldap_query"))
 		})
@@ -360,7 +356,7 @@ var _ = Describe("Group spec validation", func() {
 					},
 				},
 			}
-			err := validateLDAPQuery(query)
+			err := validateLDAPQueryFilters(query.Operator, query.Filters, "spec.members.ldap_query", 1)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring(`unsupported filter key "mail"`))
 		})
@@ -375,7 +371,7 @@ var _ = Describe("Group spec validation", func() {
 			level1 := &usernautv1alpha1.LDAPNestedQuery{Operator: "or", Filters: []usernautv1alpha1.LDAPFilter{{LDAPQuery: level2}}}
 			query := &usernautv1alpha1.LDAPQuery{Operator: "and", Filters: []usernautv1alpha1.LDAPFilter{{LDAPQuery: level1}}}
 
-			err := validateLDAPQuery(query)
+			err := validateLDAPQueryFilters(query.Operator, query.Filters, "spec.members.ldap_query", 1)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("exceeds maximum depth"))
 		})

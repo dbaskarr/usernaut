@@ -66,7 +66,7 @@ const (
 
 var retryPriority = -200
 
-// GroupMembersService resolves an LDAPQuery into member UIDs.
+// GroupMembersService fetches members from the LDAP based on the LDAPQuery
 type GroupMembersService interface {
 	FetchMembers(ctx context.Context, query *usernautdevv1alpha1.LDAPQuery) (ldapTypes.QueryMembers, error)
 }

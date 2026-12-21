@@ -120,7 +120,8 @@ func (s *Service) fetchUsersByUID(ctx context.Context, uids []string) (types.Que
 // walk the reporting tree with manager-only probes to find intermediate managers
 // (even if they fail other query constraints), then re-run the full query with that
 // root manager value rewritten to each intermediate. Managers returned are those
-// intermediates that yielded at least one matching report.
+// indirect managers that yielded at least one matching report and that are themselves
+// in the resolved member set.
 func (s *Service) fetchIndirectReports(
 	ctx context.Context,
 	query *v1alpha1.LDAPQuery,
@@ -152,7 +153,7 @@ func (s *Service) fetchIndirectReports(
 				continue
 			}
 
-			if len(foundMembers) == 0 {
+			if !foundMembers.HasReportsFor(indirectManager.UID) {
 				continue
 			}
 
@@ -162,7 +163,9 @@ func (s *Service) fetchIndirectReports(
 		}
 	}
 
-	return members.Dedupe(), managers.Dedupe(), nil
+	members = members.Dedupe()
+	// Keep only managers who themselves matched the resolved member set.
+	return members, managers.Dedupe().PresentIn(members), nil
 }
 
 // fetchIndirectReportsManagers walks the reporting tree under rootManagerUID using

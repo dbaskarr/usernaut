@@ -44,6 +44,32 @@ func (q QueryMembers) Dedupe() QueryMembers {
 	return deduped
 }
 
+// PresentIn returns members whose UID also appears in other.
+func (q QueryMembers) PresentIn(validMembers QueryMembers) QueryMembers {
+	allowed := make(map[string]struct{}, len(validMembers))
+	for _, uid := range validMembers.UIDs() {
+		allowed[uid] = struct{}{}
+	}
+	out := make(QueryMembers, 0, len(q))
+	for _, queryMember := range q {
+		if _, ok := allowed[queryMember.UID]; ok {
+			out = append(out, queryMember)
+		}
+	}
+	return out
+}
+
+// HasReportsFor reports whether any member's manager DN is managerUID.
+func (q QueryMembers) HasReportsFor(managerUID string) bool {
+	managerUID = strings.TrimSpace(managerUID)
+	for _, member := range q {
+		if strings.EqualFold(uidFromManagerDN(member.Manager), managerUID) {
+			return true
+		}
+	}
+	return false
+}
+
 // Managers returns unique manager UIDs parsed from each member's Manager DN.
 func (q QueryMembers) Managers() QueryMembers {
 	managers := make(QueryMembers, 0, len(q))

@@ -16,7 +16,7 @@ import (
 func replaceManagerInFiltersFrom(
 	filters []v1alpha1.LDAPFilter,
 	fromUID, toUID string,
-	inherited *v1alpha1.LDAPQueryOptions,
+	fallbackFilterOptions *v1alpha1.LDAPQueryOptions,
 ) []v1alpha1.LDAPFilter {
 	if len(filters) == 0 {
 		return []v1alpha1.LDAPFilter{}
@@ -26,15 +26,17 @@ func replaceManagerInFiltersFrom(
 	for _, filter := range filters {
 		if filter.LDAPQuery != nil {
 			// Root options fallbacks do not apply inside nested ldap_query.
-			nested := replaceManagerInNestedQueryFrom(filter.LDAPQuery, fromUID, toUID)
 			result = append(result, v1alpha1.LDAPFilter{
-				LDAPQuery: nested,
+				LDAPQuery: &v1alpha1.LDAPNestedQuery{
+					Operator: filter.LDAPQuery.Operator,
+					Filters:  replaceManagerInFiltersFrom(filter.LDAPQuery.Filters, fromUID, toUID, nil),
+				},
 			})
 			continue
 		}
 
 		copied := copyLDAPFilter(filter)
-		if !managerFilterHasIndirectReports(filter, inherited) {
+		if !managerFilterHasIndirectReports(filter, fallbackFilterOptions) {
 			result = append(result, copied)
 			continue
 		}
@@ -54,19 +56,6 @@ func replaceManagerInFiltersFrom(
 	return result
 }
 
-func replaceManagerInNestedQueryFrom(
-	query *v1alpha1.LDAPNestedQuery,
-	fromUID, toUID string,
-) *v1alpha1.LDAPNestedQuery {
-	if query == nil {
-		return nil
-	}
-	return &v1alpha1.LDAPNestedQuery{
-		Operator: query.Operator,
-		Filters:  replaceManagerInFiltersFrom(query.Filters, fromUID, toUID, nil),
-	}
-}
-
 // extractIRManagerUIDs returns unique manager equals values that have
 // include_indirect_reports (filter options or root options fallback).
 // Nested filters do not inherit root options.
@@ -82,7 +71,7 @@ func extractManagerUIDsFromQueryForIndirectReports(query *v1alpha1.LDAPQuery) []
 
 func collectManagerUIDsForIndirectReports(
 	filters []v1alpha1.LDAPFilter,
-	inherited *v1alpha1.LDAPQueryOptions,
+	fallbackFilterOptions *v1alpha1.LDAPQueryOptions,
 	seen map[string]struct{},
 	out *[]string,
 ) {
@@ -92,7 +81,7 @@ func collectManagerUIDsForIndirectReports(
 			continue
 		}
 
-		if !managerFilterHasIndirectReports(filter, inherited) {
+		if !managerFilterHasIndirectReports(filter, fallbackFilterOptions) {
 			continue
 		}
 
@@ -126,7 +115,7 @@ func isManagerFilter(filter v1alpha1.LDAPFilter) bool {
 	return strings.EqualFold(strings.TrimSpace(filter.Key), "manager")
 }
 
-func managerFilterHasIndirectReports(filter v1alpha1.LDAPFilter, inherited *v1alpha1.LDAPQueryOptions) bool {
+func managerFilterHasIndirectReports(filter v1alpha1.LDAPFilter, fallbackFilterOptions *v1alpha1.LDAPQueryOptions) bool {
 	if !isManagerFilter(filter) {
 		return false
 	}
@@ -138,17 +127,18 @@ func managerFilterHasIndirectReports(filter v1alpha1.LDAPFilter, inherited *v1al
 	if filter.Options != nil {
 		return filter.Options.IncludeIndirectReports
 	}
-	return inherited != nil && inherited.IncludeIndirectReports
+
+	return fallbackFilterOptions != nil && fallbackFilterOptions.IncludeIndirectReports
 }
 
-func managerFilterHasIncludeManagers(filter v1alpha1.LDAPFilter, inherited *v1alpha1.LDAPQueryOptions) bool {
+func managerFilterHasIncludeManagers(filter v1alpha1.LDAPFilter, fallbackFilterOptions *v1alpha1.LDAPQueryOptions) bool {
 	if !isManagerFilter(filter) {
 		return false
 	}
 	if filter.Options != nil {
 		return filter.Options.IncludeManager
 	}
-	return inherited != nil && inherited.IncludeManager
+	return fallbackFilterOptions != nil && fallbackFilterOptions.IncludeManager
 }
 
 func queryHasIndirectReports(query *v1alpha1.LDAPQuery) bool {
@@ -165,9 +155,9 @@ func queryResultOptions(query *v1alpha1.LDAPQuery) v1alpha1.LDAPQueryResultOptio
 	return *query.ResultOptions
 }
 
-func filtersHaveIndirectReports(filters []v1alpha1.LDAPFilter, inherited *v1alpha1.LDAPQueryOptions) bool {
+func filtersHaveIndirectReports(filters []v1alpha1.LDAPFilter, fallbackFilterOptions *v1alpha1.LDAPQueryOptions) bool {
 	for _, filter := range filters {
-		if managerFilterHasIndirectReports(filter, inherited) {
+		if managerFilterHasIndirectReports(filter, fallbackFilterOptions) {
 			return true
 		}
 		if filter.LDAPQuery != nil && filtersHaveIndirectReports(filter.LDAPQuery.Filters, nil) {
@@ -211,7 +201,7 @@ func extractManagersInfoFromQuery(query *v1alpha1.LDAPQuery) types.QueryMembers 
 
 func extractManagersInfoFromFilters(
 	filters []v1alpha1.LDAPFilter,
-	inherited *v1alpha1.LDAPQueryOptions,
+	fallbackFilterOptions *v1alpha1.LDAPQueryOptions,
 	seen map[string]struct{},
 	result *types.QueryMembers,
 ) {
@@ -220,7 +210,7 @@ func extractManagersInfoFromFilters(
 			extractManagersInfoFromFilters(filter.LDAPQuery.Filters, nil, seen, result)
 			continue
 		}
-		if !managerFilterHasIncludeManagers(filter, inherited) {
+		if !managerFilterHasIncludeManagers(filter, fallbackFilterOptions) {
 			continue
 		}
 		uid := strings.TrimSpace(filter.Value)

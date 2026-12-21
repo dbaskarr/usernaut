@@ -617,7 +617,10 @@ func newServiceWithOrgLDAP(t *testing.T, data orgLDAPData) *Service {
 			}
 			result := make(types.QueryMembers, 0, len(members))
 			for _, member := range members {
-				qm := types.QueryMember{UID: member}
+				qm := types.QueryMember{
+					UID:     member,
+					Manager: "uid=" + uid + ",ou=users,dc=redhat,dc=com",
+				}
 				if mgr, ok := data.managers[member]; ok {
 					qm.Manager = mgr
 				}
@@ -702,8 +705,9 @@ func testOrgQuery(opts *usernautdevv1alpha1.LDAPFilterOptions) *usernautdevv1alp
 // TestMembers_IRFindsReportsThroughNonMatchingIntermediate covers the Alice→Bob→Carol
 // case: Bob is outside the extra constraint (e.g. geo) so he is absent from the base
 // search, but Carol (under Bob) matches and must still be included via a manager-only
-// walk over intermediates — matching main's include_indirect_reports behavior.
-func TestMembers_IRFindsReportsThroughNonMatchingIntermediate(t *testing.T) {
+// walk over indirect reports — matching main's include_indirect_reports behavior.
+// include_only_managers still drops Bob, because a returned manager must also be a member.
+func TestMembers_IRFindsReportsThroughNonMatchingIndirectManager(t *testing.T) {
 	t.Parallel()
 
 	service := newServiceWithOrgLDAP(t, orgLDAPData{
@@ -730,6 +734,11 @@ func TestMembers_IRFindsReportsThroughNonMatchingIntermediate(t *testing.T) {
 	got, err := service.FetchMembers(context.Background(), query)
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{"dana", "carol"}, got.UIDs())
+
+	query.ResultOptions = &usernautdevv1alpha1.LDAPQueryResultOptions{IncludeOnlyManagers: true}
+	managersOnly, err := service.FetchMembers(context.Background(), query)
+	require.NoError(t, err)
+	assert.Empty(t, managersOnly.UIDs())
 }
 
 func TestMembers_IncludeOnlyManagers(t *testing.T) {
