@@ -110,7 +110,7 @@ func TestRootIncludeManagerDoesNotFallBackIntoNested(t *testing.T) {
 		},
 	}
 
-	assert.Empty(t, extractManagersInfoFromQuery(query, true, false).UIDs())
+	assert.Empty(t, extractManagersInfoFromQuery(query, filterHasIncludeManagers).UIDs())
 }
 
 func TestReplaceManagerInFilters_RootIRDoesNotRewriteNestedManager(t *testing.T) {
@@ -327,7 +327,7 @@ func TestIncludeManagerUIDsFromQuery(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, extractManagersInfoFromQuery(tt.query, true, false).UIDs())
+			assert.Equal(t, tt.want, extractManagersInfoFromQuery(tt.query, filterHasIncludeManagers).UIDs())
 		})
 	}
 }
@@ -349,7 +349,7 @@ func TestBackwardCompatibleRootQueryOptionsCompat(t *testing.T) {
 		},
 	}
 
-	assert.Equal(t, []string{"foo"}, extractManagersInfoFromQuery(query, true, false).UIDs())
+	assert.Equal(t, []string{"foo"}, extractManagersInfoFromQuery(query, filterHasIndirectReports).UIDs())
 
 	got := replaceManagerInFiltersFrom(query.Filters, "", "alice", query.Options)
 	require.Len(t, got, 1)

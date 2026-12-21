@@ -36,7 +36,7 @@ func replaceManagerInFiltersFrom(
 		}
 
 		copied := copyLDAPFilter(filter)
-		if !managerFilterHasIndirectReports(filter, fallbackFilterOptions) {
+		if !filterHasIndirectReports(filter, fallbackFilterOptions) {
 			result = append(result, copied)
 			continue
 		}
@@ -73,7 +73,7 @@ func isManagerFilter(filter v1alpha1.LDAPFilter) bool {
 	return strings.EqualFold(strings.TrimSpace(filter.Key), "manager")
 }
 
-func managerFilterHasIndirectReports(filter v1alpha1.LDAPFilter, fallbackFilterOptions *v1alpha1.LDAPQueryOptions) bool {
+func filterHasIndirectReports(filter v1alpha1.LDAPFilter, fallbackFilterOptions *v1alpha1.LDAPQueryOptions) bool {
 	if !isManagerFilter(filter) {
 		return false
 	}
@@ -89,7 +89,7 @@ func managerFilterHasIndirectReports(filter v1alpha1.LDAPFilter, fallbackFilterO
 	return fallbackFilterOptions != nil && fallbackFilterOptions.IncludeIndirectReports
 }
 
-func managerFilterHasIncludeManagers(filter v1alpha1.LDAPFilter, fallbackFilterOptions *v1alpha1.LDAPQueryOptions) bool {
+func filterHasIncludeManagers(filter v1alpha1.LDAPFilter, fallbackFilterOptions *v1alpha1.LDAPQueryOptions) bool {
 	if !isManagerFilter(filter) {
 		return false
 	}
@@ -106,12 +106,12 @@ func queryResultOptions(query *v1alpha1.LDAPQuery) v1alpha1.LDAPQueryResultOptio
 	return *query.ResultOptions
 }
 
-func filtersHaveIndirectReports(filters []v1alpha1.LDAPFilter, fallbackFilterOptions *v1alpha1.LDAPQueryOptions) bool {
+func filtersHasIndirectReports(filters []v1alpha1.LDAPFilter, fallbackFilterOptions *v1alpha1.LDAPQueryOptions) bool {
 	for _, filter := range filters {
-		if managerFilterHasIndirectReports(filter, fallbackFilterOptions) {
+		if filterHasIndirectReports(filter, fallbackFilterOptions) {
 			return true
 		}
-		if filter.LDAPQuery != nil && filtersHaveIndirectReports(filter.LDAPQuery.Filters, nil) {
+		if filter.LDAPQuery != nil && filtersHasIndirectReports(filter.LDAPQuery.Filters, nil) {
 			return true
 		}
 	}
@@ -124,8 +124,7 @@ func filtersHaveIndirectReports(filters []v1alpha1.LDAPFilter, fallbackFilterOpt
 // inherit root options. When both flags are set, a filter must match both.
 func extractManagersInfoFromQuery(
 	query *v1alpha1.LDAPQuery,
-	forIncludeManagers bool,
-	forIndirectReports bool,
+	requiredFilterOptions func(filter v1alpha1.LDAPFilter, fallbackFilterOptions *v1alpha1.LDAPQueryOptions) bool,
 ) types.QueryMembers {
 	if query == nil {
 		return nil
@@ -142,11 +141,7 @@ func extractManagersInfoFromQuery(
 				continue
 			}
 
-			if forIncludeManagers && !managerFilterHasIncludeManagers(filter, fallbackFilterOptions) {
-				continue
-			}
-
-			if forIndirectReports && !managerFilterHasIndirectReports(filter, fallbackFilterOptions) {
+			if !requiredFilterOptions(filter, fallbackFilterOptions) {
 				continue
 			}
 
