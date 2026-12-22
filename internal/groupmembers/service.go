@@ -90,32 +90,6 @@ func (s *Service) fetchQueryMembers(ctx context.Context, query *v1alpha1.LDAPQue
 	return members.Dedupe(), nil
 }
 
-// fetchUsersByUID loads UID + manager for the given UIDs via bulk LDAP.
-// UIDs absent from the bulk response are omitted.
-func (s *Service) fetchUsersByUID(ctx context.Context, uids []string) (types.QueryMembers, error) {
-	if len(uids) == 0 {
-		return nil, nil
-	}
-	log := logger.Logger(ctx)
-
-	bulkData, err := s.ldapClient.GetBulkUserLDAPData(ctx, uids)
-	if err != nil {
-		log.WithError(err).Error("failed to bulk-fetch manager details")
-		return nil, err
-	}
-
-	out := make(types.QueryMembers, 0, len(bulkData))
-	for _, uid := range uids {
-		userData, ok := bulkData[uid]
-		if !ok {
-			continue
-		}
-		mgr, _ := userData["manager"].(string)
-		out = append(out, types.QueryMember{UID: uid, ManagerDN: mgr})
-	}
-	return out, nil
-}
-
 // fetchIndirectReports expands include_indirect_reports: for each IR manager root,
 // walk the reporting tree with manager-only probes to find intermediate managers
 // (even if they fail other query constraints), then re-run the full query with that

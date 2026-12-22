@@ -709,22 +709,3 @@ func TestMembers_IncludeManagersOfResult(t *testing.T) {
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{"alice", "bob", "foo", "otherboss"}, got.UIDs())
 }
-
-func TestFetchUsersByUID_DropsUsersAbsentFromBulk(t *testing.T) {
-	t.Parallel()
-
-	service := newServiceWithOrgLDAP(t, orgLDAPData{
-		managers: map[string]string{
-			"alice": "uid=foo,ou=users,dc=redhat,dc=com",
-		},
-		bulkMissingUID: map[string]struct{}{
-			"ghost": {},
-		},
-	})
-
-	got, err := service.fetchUsersByUID(context.Background(), []string{"alice", "ghost"})
-	require.NoError(t, err)
-	assert.Equal(t, types.QueryMembers{
-		{UID: "alice", ManagerDN: "uid=foo,ou=users,dc=redhat,dc=com"},
-	}, got)
-}
